@@ -1,0 +1,63 @@
+:root {
+  /* Core Mandi Monsoon Palette */
+  --color-jamun-ink: #30243B;
+  --color-turmeric: #F3BE43;
+  --color-guava: #E66B55;
+  --color-leaf: #356B4D;
+  --color-rice-paper: #F7F1E5;
+  --color-chalk: #FFFCF5;
+  --color-monsoon-blue: #A9C9D2;
+  --color-brinjal: #655274;
+  --color-ink-muted: #746B78;
+  --color-line: #DDD4C6;
+
+  /* Semantic UI Tokens */
+  --bg-canvas: var(--color-rice-paper);
+  --bg-surface: var(--color-chalk);
+  --bg-surface-subtle: #F2EADA;
+  --bg-sidebar: var(--color-jamun-ink);
+  --bg-sidebar-hover: #3E304B;
+  --bg-sidebar-active: #4B3B5B;
+
+  --text-primary: var(--color-jamun-ink);
+  --text-muted: var(--color-ink-muted);
+  --text-on-dark: #FFFCF5;
+  --text-on-action: #1E1626;
+
+  --border-line: var(--color-line);
+  --border-strong: #BCB2A1;
+  --border-dashed: dashed 1.5px var(--color-line);
+
+  --status-success: var(--color-leaf);
+  --status-warning: #C9881E;
+  --status-danger: var(--color-guava);
+  --status-info: var(--color-brinjal);
+
+  /* Elevation & Shadows - Subtle & Grounded */
+  --shadow-sm: 0 1px 2px rgba(48, 36, 59, 0.06);
+  --shadow-md: 0 4px 10px rgba(48, 36, 59, 0.08);
+  --shadow-lg: 0 12px 24px rgba(48, 36, 59, 0.12);
+
+  /* Radii - Practical, crate/ledger-like */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 9999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Fonts */
+  --font-heading: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
