@@ -25,13 +25,10 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./data/sajhaload.db"
 
-    cors_origins: List[str] = Field(
-        default=[
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ]
-    )
+    cors_origins: str = "http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173"
+
+    # (parsed lazily via cors_origins_list to avoid pydantic-settings
+    #  trying to JSON-decode a comma-separated .env value)
 
     # Groq / LLM
     groq_api_key: str = ""
@@ -50,12 +47,11 @@ class Settings(BaseSettings):
     # Safety: destructive demo reset must be explicitly enabled
     allow_destructive_seed: bool = False
 
-    @field_validator("cors_origins", mode="before")
-    @classmethod
-    def _split_cors(cls, value: object) -> object:
-        if isinstance(value, str):
-            return [part.strip() for part in value.split(",") if part.strip()]
-        return value
+    pass
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [part.strip() for part in self.cors_origins.split(",") if part.strip()]
 
     @property
     def is_demo_environment(self) -> bool:
