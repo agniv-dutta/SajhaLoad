@@ -50,12 +50,20 @@ class AssistantService:
         settings = get_settings()
         provider = settings.llm_provider.lower()
         self.provider: AssistantProvider
-        if provider == "groq":
-            self.provider = GroqProvider()
-        elif provider == "mock" or not settings.groq_configured:
+        if provider == "mock":
             self.provider = MockProvider()
+        elif settings.groq_configured:
+            try:
+                self.provider = GroqProvider()
+            except Exception as exc:  # noqa: BLE001 - never fail assistant startup
+                logger.warning(
+                    "could not construct Groq provider (%s: %s); using mock",
+                    type(exc).__name__,
+                    exc,
+                )
+                self.provider = MockProvider()
         else:
-            self.provider = GroqProvider()
+            self.provider = MockProvider()
 
     def status(self) -> ProviderStatus:
         return ProviderStatus(**self.provider.status())

@@ -5,12 +5,15 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
+from app.api.deps import get_db
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import init_db
@@ -79,6 +82,13 @@ async def unexpected_error_handler(_: Request, exc: Exception) -> JSONResponse:
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     return {"name": settings.app_name, "docs": "/docs", "api": "/api/v1"}
+
+
+@app.get("/health", include_in_schema=False)
+def root_health(db: Session = Depends(get_db)) -> dict:
+    """Convenience alias so probes that hit /health (not /api/v1/health) succeed."""
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "ok", "synthetic_data_only": True}
 
 
 app.include_router(api_router)
