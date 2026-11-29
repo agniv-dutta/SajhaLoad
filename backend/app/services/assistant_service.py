@@ -16,7 +16,13 @@ from app.ai.mock_provider import MockProvider
 from app.ai.provider import AssistantProvider
 from app.ai.tools import ALLOWED_TOOL_NAMES, TOOL_ARGUMENT_SCHEMAS
 from app.core.config import get_settings
-from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.core.exceptions import (
+    AppError,
+    ConflictError,
+    DependencyUnavailableError,
+    NotFoundError,
+)
+from app.core.logging import get_logger
 from app.models import AssistantToolCall, Shipment, Vehicle, VehicleStatus
 from app.optimisation.compatibility import check_shipment_vehicle
 from app.optimisation.distance_matrix import SyntheticDistanceMatrix
@@ -34,6 +40,8 @@ from app.services.shipment_service import ShipmentService
 from app.services.trip_service import TripService
 from app.services.vehicle_service import VehicleService
 from app.utils.ids import sanitize_text
+
+logger = get_logger("services.assistant")
 
 
 class AssistantService:
@@ -53,6 +61,7 @@ class AssistantService:
         return ProviderStatus(**self.provider.status())
 
     def message(self, request: AssistantMessageRequest) -> AssistantMessageResponse:
+        self._fallback_used = False
         lowered = request.message.lower()
         if any(word in lowered for word in ("confirm booking", "book it", "confirm trip", "take payment")):
             return AssistantMessageResponse(
@@ -61,7 +70,7 @@ class AssistantService:
                 model=self.provider.model,
                 language=request.language,
             )
-        analysis = self.provider.analyze(request.message, request.language)
+        analysis = self._analyze(request.message, request.language)
         extracted = analysis.get("extracted_fields", {})
         if not isinstance(extracted, dict):
             extracted = {}
@@ -117,7 +126,7 @@ class AssistantService:
                 None,
             )
             if trip_facts:
-                explained = self.provider.analyze(
+                explained = self._analyze(
                     request.message,
                     request.language,
                     facts={"trip": trip_facts},
@@ -136,16 +145,43 @@ class AssistantService:
             reply = (reply + clarification).strip()
         if not reply:
             reply = "I can help with a simulated logistics plan. Please provide the missing shipment details."
-        return AssistantMessageResponse(
+        provider_name = self.provider.name
+        model_name = self.provider.model
+        response = AssistantMessageResponse(
             reply=reply,
-            provider=self.provider.name,
-            model=self.provider.model,
+            provider=provider_name,
+            model=model_name,
             tool_calls=tool_results,
             needs_clarification=needs_clarification,
             extracted_fields=extracted,
             missing_fields=missing,
             language=request.language,
         )
+        if self._fallback_used:
+            response.provider = "mock"
+            response.model = "deterministic-mock"
+            response.disclaimers.append(
+                "The Groq provider was unavailable for this reply, so the deterministic mock answered instead."
+            )
+        return response
+
+    def _analyze(
+        self,
+        message: str,
+        language: str,
+        facts: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Run the configured provider, falling back to the mock on failure."""
+        try:
+            return self.provider.analyze(message, language, facts)
+        except DependencyUnavailableError as exc:
+            logger.warning(
+                "assistant provider '%s' failed (%s); falling back to mock",
+                self.provider.name,
+                exc,
+            )
+            self._fallback_used = True
+            return MockProvider().analyze(message, language, facts)
 
     def _execute_tool(self, name: str, arguments: Any) -> ToolCallResult:
         if not isinstance(arguments, dict):
