@@ -10,6 +10,9 @@ from groq import APIError, Groq
 from app.ai.prompts import SYSTEM_PROMPT
 from app.core.config import get_settings
 from app.core.exceptions import DependencyUnavailableError
+from app.core.logging import get_logger
+
+logger = get_logger("ai.groq")
 
 
 class GroqProvider:
@@ -63,8 +66,17 @@ class GroqProvider:
                 ],
             )
         except APIError as exc:
+            status = getattr(exc, "status_code", None)
+            logger.warning(
+                "Groq request failed model=%s status=%s error=%s: %s",
+                self.model,
+                status,
+                type(exc).__name__,
+                str(exc)[:500],
+            )
             raise DependencyUnavailableError(
-                "Groq provider request failed; retry later or use the mock provider"
+                f"Groq provider request failed for model '{self.model}' "
+                f"(HTTP {status}); retry later or use the mock provider"
             ) from exc
         if not response.choices or not response.choices[0].message.content:
             raise DependencyUnavailableError("Groq provider returned an empty response")
