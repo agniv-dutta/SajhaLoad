@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # Groq / LLM
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     llm_provider: str = "auto"  # auto | groq | mock
     llm_timeout_seconds: float = 20.0
     llm_max_retries: int = 2
