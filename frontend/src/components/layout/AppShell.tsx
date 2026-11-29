@@ -127,7 +127,7 @@ export const AppShell: React.FC = () => {
                 <span style={{ color: isActive ? 'var(--color-jamun-ink)' : 'var(--color-monsoon-blue)' }}>
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                <span style={{ color: 'inherit' }}>{item.label}</span>
               </NavLink>
             );
           })}
