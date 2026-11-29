@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { LandingPage } from '../features/landing/LandingPage';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { ShipmentsPage } from '../features/shipments/ShipmentsPage';
@@ -12,15 +13,21 @@ import { AssistantPage } from '../features/assistant/AssistantPage';
 import { DemoDataPage } from '../features/demo-data/DemoDataPage';
 import { DesignSystemShowcase } from '../features/showcase/DesignSystemShowcase';
 
+/**
+ * Route map:
+ * - `/` is the public landing page (no app shell, readable offline).
+ * - Product journeys live under the AppShell with refresh-safe paths.
+ * - Unknown paths fall back to the landing page (no dead links).
+ */
 export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <LandingPage />,
+  },
   {
     path: '/',
     element: <AppShell />,
     children: [
-      {
-        index: true,
-        element: <OverviewPage />,
-      },
       {
         path: 'overview',
         element: <OverviewPage />,
@@ -61,10 +68,10 @@ export const router = createBrowserRouter([
         path: 'design-system',
         element: <DesignSystemShowcase />,
       },
-      {
-        path: '*',
-        element: <Navigate to="/overview" replace />,
-      },
     ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
   },
 ]);

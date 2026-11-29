@@ -55,11 +55,11 @@ export const AssistantPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await api.sendAssistantMessage(text);
+      const response = await api.sendAssistantMessage({ message: text, allow_side_effects: true });
       const assistantMsg: ChatMessage = {
         id: `asst-${Date.now()}`,
         sender: 'assistant',
-        text: response.response,
+        text: response.reply,
         details: response,
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -89,8 +89,8 @@ export const AssistantPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Badge variant={assistantStatus?.is_available ? 'success' : 'warning'}>
-            Mode: {assistantStatus?.provider || 'Deterministic Mock'}
+          <Badge variant={assistantStatus?.configured ? 'success' : 'warning'}>
+            Provider: {assistantStatus?.provider || 'mock'} {assistantStatus?.configured ? '(configured)' : '(offline/mock)'}
           </Badge>
         </div>
       </div>
@@ -177,13 +177,33 @@ export const AssistantPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Clarification questions */}
-                  {m.details?.clarification_questions && m.details.clarification_questions.length > 0 && (
+                  {/* Missing fields / clarification */}
+                  {m.details?.needs_clarification && (
                     <div style={{ marginTop: '8px', fontSize: '0.78rem', color: 'var(--color-brinjal)' }}>
-                      <strong>Clarifications:</strong>
-                      {m.details.clarification_questions.map((q, i) => (
+                      <strong>Needs clarification:</strong>
+                      {(m.details.missing_fields || []).map((q, i) => (
                         <div key={i}>• {q}</div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Tool calls (executed server-side) */}
+                  {m.details?.tool_calls && m.details.tool_calls.length > 0 && (
+                    <div style={{ marginTop: '8px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <strong>Backend tool calls:</strong>
+                      {m.details.tool_calls.map((tc, i) => (
+                        <div key={i} style={{ marginTop: '2px' }}>
+                          • {tc.tool_name} — {tc.status}
+                          {tc.error ? ` (${tc.error})` : ''}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Disclaimers */}
+                  {m.details?.disclaimers && m.details.disclaimers.length > 0 && (
+                    <div style={{ marginTop: '8px', fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                      {m.details.disclaimers[0]}
                     </div>
                   )}
                 </div>

@@ -4,7 +4,6 @@ import { Badge } from '../../components/ui/Badge';
 import { CommodityTag } from '../../components/ui/CommodityTag';
 import { Shipment } from '../../types';
 import { formatWeight, formatDateTime, formatPaise } from '../../lib/formatters';
-import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
 
 export interface ShipmentDetailDrawerProps {
   shipment: Shipment | null;
@@ -17,12 +16,15 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
 }) => {
   if (!shipment) return null;
 
-  const pickupLoc =
-    shipment.pickup_location ||
-    DEFAULT_DEMO_LOCATIONS.find((l) => l.id === shipment.pickup_location_id);
-  const deliveryLoc =
-    shipment.delivery_location ||
-    DEFAULT_DEMO_LOCATIONS.find((l) => l.id === shipment.delivery_location_id);
+  const formatBudget = () => {
+    if (shipment.max_cost_paise != null) return formatPaise(shipment.max_cost_paise);
+    if (shipment.max_cost_inr) {
+      return `₹${Number(shipment.max_cost_inr).toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+      })}`;
+    }
+    return 'No budget cap';
+  };
 
   const getStatusBadge = () => {
     switch (shipment.status) {
@@ -46,7 +48,7 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="mono-metric" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-              {shipment.reference}
+              {shipment.reference_code}
             </span>
             {getStatusBadge()}
           </div>
@@ -79,7 +81,7 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Handling Requirement:</span>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{shipment.handling_requirement}</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{shipment.handling_type}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Requester:</span>
@@ -107,9 +109,12 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 Pickup Location
               </div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{pickupLoc?.name || shipment.pickup_location_id}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{shipment.pickup_name}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                {shipment.pickup_lat.toFixed(4)}, {shipment.pickup_lon.toFixed(4)}
+              </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Ready from: {formatDateTime(shipment.earliest_pickup)}
+                Ready from: {formatDateTime(shipment.earliest_pickup_at)}
               </div>
             </div>
 
@@ -119,9 +124,12 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 Delivery Destination
               </div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{deliveryLoc?.name || shipment.delivery_location_id}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{shipment.delivery_name}</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                {shipment.delivery_lat.toFixed(4)}, {shipment.delivery_lon.toFixed(4)}
+              </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Deadline: {formatDateTime(shipment.latest_delivery)}
+                Deadline: {formatDateTime(shipment.latest_delivery_at)}
               </div>
             </div>
           </div>
@@ -145,8 +153,8 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Assigned Trip:</span>
               <span className="mono-metric">
-                {shipment.assigned_trip_id ? (
-                  <Badge variant="turmeric">{shipment.assigned_trip_id}</Badge>
+                {shipment.active_trip_id ? (
+                  <Badge variant="turmeric">{shipment.active_trip_id}</Badge>
                 ) : (
                   'Not assigned yet'
                 )}
@@ -154,7 +162,7 @@ export const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Max Budget Cap:</span>
-              <span className="mono-metric">{formatPaise(shipment.max_freight_cost_paise)}</span>
+              <span className="mono-metric">{formatBudget()}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Permitted Detour:</span>

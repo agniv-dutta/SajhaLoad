@@ -55,7 +55,7 @@ Copy `.env.example` to `.env`; never commit real credentials. `APP_ENV` must be 
 
 All stored money is integer paise. Distance and time estimates use an offline synthetic matrix and are labeled `SYNTHETIC`; they are not road quotes. Trips returned by optimisation are proposals and require a human `POST /api/v1/trips/{id}/approve` call before confirmation.
 
-## Hackathon Demo Walkthrough
+## Demo Walkthrough
 
 Use Swagger UI (`/docs`) or follow this endpoint order:
 

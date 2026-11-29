@@ -4,6 +4,8 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///./data/test_sajhaload.db")
 os.environ.setdefault("LLM_PROVIDER", "mock")
+os.environ.setdefault("APP_ENV", "test")
+os.environ.setdefault("ALLOW_DESTRUCTIVE_SEED", "true")
 
 import pytest
 from fastapi.testclient import TestClient

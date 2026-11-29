@@ -40,7 +40,7 @@ export const WelcomePage: React.FC = () => {
               marginBottom: '12px',
             }}
           >
-            TECH4BHARAT PS 5.3 PROTOTYPE
+            SIMULATED DEMO PROTOTYPE
           </div>
           <h1
             style={{

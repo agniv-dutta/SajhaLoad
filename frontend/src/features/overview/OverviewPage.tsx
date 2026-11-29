@@ -6,18 +6,17 @@ import { MetricCard } from '../../components/ui/MetricCard';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { Banner } from '../../components/ui/Banner';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { RouteMap } from '../../components/maps/RouteMap';
-import { CommodityTag } from '../../components/ui/CommodityTag';
-import { formatPaise, formatPercent, formatDateTime } from '../../lib/formatters';
+import { RouteMap, MapMarkerItem } from '../../components/maps/RouteMap';
 import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
-import { Sparkles, Package, Truck, AlertTriangle, ArrowRight, Route, RotateCcw } from 'lucide-react';
+import { Sparkles, Package, Truck, Route, RotateCcw } from 'lucide-react';
 
 export const OverviewPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const { data: summary, isLoading, isError, refetch } = useQuery({
-    queryKey: ['demoSummary'],
+  const { data: summary, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['demo-summary'],
     queryFn: () => api.getDemoSummary(),
     refetchInterval: 15000,
   });
@@ -37,20 +36,45 @@ export const OverviewPage: React.FC = () => {
     queryFn: () => api.getTrips({ limit: 5 }),
   });
 
-  const mapMarkers = DEFAULT_DEMO_LOCATIONS.map((loc) => ({
+  const mapMarkers: MapMarkerItem[] = DEFAULT_DEMO_LOCATIONS.map((loc) => ({
     id: loc.id,
     lat: loc.latitude,
     lng: loc.longitude,
     title: loc.name,
-    type: (loc.type === 'MANDI' ? 'MANDI' : loc.type === 'VILLAGE' ? 'PICKUP' : 'ORIGIN') as any,
+    type: loc.type === 'MANDI' ? 'MANDI' : loc.type === 'VILLAGE' ? 'PICKUP' : 'ORIGIN',
     subtitle: `${loc.type} (${loc.region})`,
   }));
 
   const unassignedShipments = shipments.filter((s) => s.status === 'AVAILABLE');
   const pendingTrips = trips.filter((t) => t.status === 'AWAITING_APPROVAL' || t.status === 'PROPOSED');
-  const unavailableVehicles = vehicles.filter((v) => !v.is_available || v.status === 'UNAVAILABLE');
+  const unavailableVehicles = vehicles.filter((v) => v.status === 'UNAVAILABLE');
+  const actionItems = pendingTrips.length + unassignedShipments.length + unavailableVehicles.length;
 
-  const isEmptyState = !summary || summary.shipment_count === 0;
+  const isEmptyState = !isLoading && summary !== undefined && summary.shipments === 0;
+  const summaryUnavailable = isError && !summary;
+
+  /**
+   * DemoSummary numbers are non-optional once loaded. Render '-' while the
+   * summary is loading or the backend is unreachable, and only fall back to
+   * list-derived counts when neither has happened.
+   */
+  const statValue = (summaryValue: number | undefined, fallback: number): string | number => {
+    if (isLoading) return '-';
+    if (summaryValue !== undefined) return summaryValue;
+    return isError ? '-' : fallback;
+  };
+
+  /** Sub-labels explain loading / backend-unavailable instead of showing zeros. */
+  const statNote = (note: string): string => {
+    if (isLoading) return 'Loading…';
+    if (summaryUnavailable) return 'Backend unavailable';
+    return note;
+  };
+
+  const seedDisplay = isLoading || summaryUnavailable ? '-' : summary?.seed ?? '—';
+
+  const errorMessage =
+    error instanceof Error ? error.message : 'Could not load the coordination summary from the backend.';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -84,51 +108,61 @@ export const OverviewPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Backend unreachable / refresh failure */}
+      {isError && (
+        <Banner
+          variant="danger"
+          title={summary ? 'Summary refresh failed' : 'Backend unavailable'}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          {errorMessage}
+        </Banner>
+      )}
+
       {/* Metrics Row (Populated strictly from backend APIs) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
         <MetricCard
           label="Available Loads"
-          value={isLoading ? '-' : summary?.available_shipment_count ?? unassignedShipments.length}
-          subValue={`${summary?.shipment_count ?? shipments.length} total registered`}
+          value={statValue(summary?.available_shipments, unassignedShipments.length)}
+          subValue={statNote(`${summary?.shipments ?? shipments.length} total registered`)}
           accent="turmeric"
           icon={<Package size={16} />}
         />
         <MetricCard
           label="Available Vehicles"
-          value={isLoading ? '-' : summary?.available_vehicle_count ?? (vehicles.length - unavailableVehicles.length)}
-          subValue={`${summary?.vehicle_count ?? vehicles.length} active fleet`}
+          value={statValue(summary?.available_vehicles, vehicles.length - unavailableVehicles.length)}
+          subValue={statNote(`${summary?.vehicles ?? vehicles.length} active fleet`)}
           accent="leaf"
           icon={<Truck size={16} />}
         />
         <MetricCard
-          label="Proposed Trips"
-          value={isLoading ? '-' : summary?.trip_count ?? trips.length}
-          subValue={`${pendingTrips.length} awaiting approval`}
+          label="Trips Planned"
+          value={statValue(summary?.trips, trips.length)}
+          subValue={statNote(`${pendingTrips.length} awaiting approval`)}
           accent="jamun"
           icon={<Route size={16} />}
         />
         <MetricCard
-          label="Unassigned Loads"
-          value={isLoading ? '-' : summary?.unassigned_count ?? unassignedShipments.length}
-          subValue="Feasibility check required"
+          label="Optimisation Runs"
+          value={statValue(summary?.optimisation_runs, 0)}
+          subValue={statNote('Recorded solver runs')}
           accent="guava"
-          icon={<AlertTriangle size={16} />}
+          icon={<Sparkles size={16} />}
         />
         <MetricCard
-          label="Capacity Utilisation"
-          value={isLoading ? '-' : formatPercent(summary?.average_capacity_utilization_pct ?? 0)}
-          subValue="Weighted average"
+          label="Dataset Seed"
+          value={seedDisplay}
+          subValue={statNote(summary?.region_label ? `Region: ${summary.region_label}` : 'Reproducible dataset')}
           accent="leaf"
-        />
-        <MetricCard
-          label="Planned Freight"
-          value={isLoading ? '-' : formatPaise(summary?.planned_freight_cost_paise ?? 0)}
-          subValue="Consolidated estimate"
-          accent="jamun"
+          icon={<RotateCcw size={16} />}
         />
       </div>
 
-      {isEmptyState && !isLoading && (
+      {isEmptyState && (
         <EmptyState
           icon={<Package size={36} />}
           title="No loads or vehicles in the field yet"
@@ -149,7 +183,7 @@ export const OverviewPage: React.FC = () => {
           subtitle="Nashik APMC Mandi Hub & Village Collection Centers"
           action={
             <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-              Source: {summary?.distance_source || 'Synthetic Matrix'}
+              Region: {summary?.region_label ?? '—'}
             </span>
           }
         >
@@ -162,8 +196,8 @@ export const OverviewPage: React.FC = () => {
             title="Needs Attention"
             subtitle="Shipments, trips & vehicles requiring operator action"
             action={
-              <Badge variant={unassignedShipments.length > 0 ? 'warning' : 'success'}>
-                {unassignedShipments.length} Action Items
+              <Badge variant={actionItems > 0 ? 'warning' : 'success'}>
+                {actionItems} Action Items
               </Badge>
             }
           >
@@ -246,7 +280,7 @@ export const OverviewPage: React.FC = () => {
                 </div>
               )}
 
-              {pendingTrips.length === 0 && unassignedShipments.length === 0 && unavailableVehicles.length === 0 && (
+              {actionItems === 0 && (
                 <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                   ✓ All active shipments and vehicles are coordinated.
                 </div>

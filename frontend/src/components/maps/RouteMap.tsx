@@ -78,15 +78,15 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
   if (stops.length > 0) {
     stops.forEach((st) => {
-      if (st.location?.latitude && st.location?.longitude) {
+      if (st.lat && st.lon) {
         itemsToRender.push({
-          id: `stop-${st.sequence}-${st.location_id}`,
-          lat: st.location.latitude,
-          lng: st.location.longitude,
-          title: st.location_name || st.location.name,
-          type: st.stop_type,
-          sequence: st.sequence,
-          subtitle: `Load after: ${st.load_after_stop_kg} kg`,
+          id: `stop-${st.seq}-${st.location}`,
+          lat: st.lat,
+          lng: st.lon,
+          title: st.location || st.shipment_reference || `Stop ${st.seq}`,
+          type: st.kind === 'DELIVERY' ? 'DELIVERY' : st.kind === 'START' || st.kind === 'END' ? 'ORIGIN' : 'PICKUP',
+          sequence: st.seq,
+          subtitle: st.shipment_reference ? `Shipment ${st.shipment_reference}` : st.kind,
         });
       }
     });

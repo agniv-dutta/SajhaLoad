@@ -1,19 +1,30 @@
 import React, { useState } from 'react';
 import { Drawer } from '../../components/ui/Drawer';
-import { Badge } from '../../components/ui/Badge';
+import { Badge, BadgeVariant } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Vehicle } from '../../types';
-import { formatWeight, formatPaise, formatPercent } from '../../lib/formatters';
-import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
-import { api } from '../../lib/api/client';
+import { Vehicle, VehicleStatus } from '../../types';
+import { formatWeight, formatPaise, formatDateTime } from '../../lib/formatters';
+import { api, ApiError } from '../../lib/api/client';
 import { useToast } from '../../components/feedback/ToastContext';
-import { Truck, CheckCircle, AlertTriangle, ShieldCheck } from 'lucide-react';
 
 export interface VehicleDetailDrawerProps {
   vehicle: Vehicle | null;
   onClose: () => void;
   onUpdated: () => void;
 }
+
+const getVehicleBadgeVariant = (status: VehicleStatus): BadgeVariant => {
+  switch (status) {
+    case 'AVAILABLE':
+      return 'success';
+    case 'UNAVAILABLE':
+      return 'danger';
+    case 'ASSIGNED':
+      return 'warning';
+    default:
+      return 'info';
+  }
+};
 
 export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
   vehicle,
@@ -25,29 +36,39 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
 
   if (!vehicle) return null;
 
-  const location =
-    vehicle.current_location ||
-    DEFAULT_DEMO_LOCATIONS.find((l) => l.id === vehicle.current_location_id);
+  const isAvailable = vehicle.status === 'AVAILABLE';
 
   const toggleAvailability = async () => {
+    const nextStatus: VehicleStatus = isAvailable ? 'UNAVAILABLE' : 'AVAILABLE';
     setIsUpdating(true);
     try {
-      const newStatus = vehicle.is_available ? false : true;
-      await api.updateVehicle(vehicle.id, {
-        is_available: newStatus,
-        status: newStatus ? 'AVAILABLE' : 'UNAVAILABLE',
-      });
+      await api.updateVehicle(vehicle.id, { status: nextStatus });
       showToast({
         type: 'success',
         title: 'Availability Updated',
-        message: `${vehicle.code} is now marked ${newStatus ? 'AVAILABLE' : 'UNAVAILABLE'}.`,
+        message: `${vehicle.vehicle_code} is now marked ${nextStatus}.`,
       });
       onUpdated();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errorTitle =
+        err instanceof ApiError
+          ? err.status === 404
+            ? 'Vehicle Not Found'
+            : err.status === 409
+              ? 'Vehicle State Conflict'
+              : err.status === 422
+                ? 'Invalid Update'
+                : 'Update Failed'
+          : 'Update Failed';
       showToast({
         type: 'error',
-        title: 'Update Failed',
-        message: err.message || 'Could not update vehicle availability.',
+        title: errorTitle,
+        message:
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : 'Could not update vehicle availability.',
       });
     } finally {
       setIsUpdating(false);
@@ -61,14 +82,14 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span className="mono-metric" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-              {vehicle.code}
+              {vehicle.vehicle_code}
             </span>
-            <Badge variant={vehicle.is_available ? 'success' : 'danger'}>
+            <Badge variant={getVehicleBadgeVariant(vehicle.status)}>
               {vehicle.status}
             </Badge>
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            {vehicle.operator_name} • {vehicle.operator_contact}
+            {vehicle.operator_name} • {vehicle.vehicle_type}
           </div>
         </div>
 
@@ -89,7 +110,7 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
               PAYLOAD CAPACITY
             </span>
             <span className="mono-metric" style={{ fontWeight: 800 }}>
-              {formatWeight(vehicle.payload_capacity_kg)}
+              {formatWeight(vehicle.capacity_kg)}
             </span>
           </div>
           <div
@@ -102,7 +123,7 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
           >
             <div
               style={{
-                width: vehicle.assigned_trip_id ? '80%' : '0%',
+                width: vehicle.active_trip_id || vehicle.status === 'IN_TRANSIT' ? '80%' : '0%',
                 height: '100%',
                 backgroundColor: 'var(--color-leaf)',
                 borderRadius: 'var(--radius-xs)',
@@ -131,15 +152,21 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Base Fixed Callout:</span>
-              <span className="mono-metric">{formatPaise(vehicle.fixed_cost_paise)}</span>
+              <span className="mono-metric">{formatPaise(vehicle.fixed_trip_cost_paise)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-muted)' }}>Per Kilometre Rate:</span>
-              <span className="mono-metric">{formatPaise(vehicle.per_km_cost_paise)} / km</span>
+              <span className="mono-metric">{formatPaise(vehicle.cost_per_km_paise)} / km</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Surcharge:</span>
-              <span className="mono-metric">{vehicle.surcharge_percentage}%</span>
+              <span style={{ color: 'var(--text-muted)' }}>Max Route Length:</span>
+              <span className="mono-metric">{vehicle.max_route_km} km</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-muted)' }}>Handling Supported:</span>
+              <span style={{ textAlign: 'right' }}>
+                {vehicle.supported_handling_types.join(', ')}
+              </span>
             </div>
           </div>
         </div>
@@ -161,10 +188,13 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
           >
             <div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>CURRENT BASE STATION</div>
-              <div style={{ fontWeight: 700 }}>{location?.name || vehicle.current_location_id}</div>
+              <div style={{ fontWeight: 700 }} className="mono-metric">
+                {vehicle.current_lat.toFixed(4)}, {vehicle.current_lon.toFixed(4)}
+              </div>
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Availability Window: {vehicle.available_from?.slice(0, 10)} to {vehicle.available_until?.slice(0, 10)}
+              Availability Window: {formatDateTime(vehicle.available_from)} →{' '}
+              {formatDateTime(vehicle.available_until)}
             </div>
           </div>
         </div>
@@ -172,12 +202,12 @@ export const VehicleDetailDrawer: React.FC<VehicleDetailDrawerProps> = ({
         {/* Actions */}
         <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--border-line)' }}>
           <Button
-            variant={vehicle.is_available ? 'danger' : 'primary'}
+            variant={isAvailable ? 'danger' : 'primary'}
             isLoading={isUpdating}
             onClick={toggleAvailability}
             style={{ width: '100%' }}
           >
-            {vehicle.is_available ? 'Mark Unavailable (Off-Duty/Repair)' : 'Mark Available for Coordination'}
+            {isAvailable ? 'Mark Unavailable (Off-Duty/Repair)' : 'Mark Available for Coordination'}
           </Button>
         </div>
       </div>

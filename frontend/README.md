@@ -1,7 +1,6 @@
 # SajhaLoad Frontend -- Mandi Fieldbook
 
-> **Tech4Bharat Hackathon PS 5.3**  
-> Rural Freight Aggregation & Optimisation
+Rural Freight Aggregation & Optimisation
 
 The frontend is a dedicated operational field tool for India's agricultural supply chain, designed under the **"Mandi Fieldbook"** creative direction with the **Mandi Monsoon** color palette.
 

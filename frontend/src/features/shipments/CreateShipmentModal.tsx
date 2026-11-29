@@ -3,8 +3,9 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { CommodityTag } from '../../components/ui/CommodityTag';
-import { COMMODITIES, HANDLING_REQUIREMENTS, REQUESTER_TYPES, DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
-import { api } from '../../lib/api/client';
+import { COMMODITIES, HANDLING_TYPES, REQUESTER_TYPES, DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
+import { api, ApiError } from '../../lib/api/client';
+import { Commodity, HandlingType, RequesterType, ShipmentCreate } from '../../types';
 import { useToast } from '../../components/feedback/ToastContext';
 import { CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 
@@ -30,13 +31,13 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
     requester_type: 'FARMER',
     commodity: 'ONIONS',
     weight_kg: 500,
-    handling_requirement: 'VENTILATED',
+    handling_type: 'STANDARD',
     pickup_location_id: DEFAULT_DEMO_LOCATIONS[2].id, // Niphad
     delivery_location_id: DEFAULT_DEMO_LOCATIONS[0].id, // Nashik Mandi
     earliest_pickup: new Date(Date.now() + 3600000 * 2).toISOString().slice(0, 16),
     latest_delivery: new Date(Date.now() + 3600000 * 10).toISOString().slice(0, 16),
     max_detour_km: 15,
-    max_freight_cost_paise: 250000, // ₹2,500
+    max_cost_inr: 2500, // ₹2,500 budget cap (rupees, sent as decimal INR string)
   });
 
   const resetForm = () => {
@@ -50,35 +51,83 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   };
 
   const handleSubmit = async () => {
+    const pickup = DEFAULT_DEMO_LOCATIONS.find((l) => l.id === formData.pickup_location_id);
+    const delivery = DEFAULT_DEMO_LOCATIONS.find((l) => l.id === formData.delivery_location_id);
+    const earliest = new Date(formData.earliest_pickup);
+    const latest = new Date(formData.latest_delivery);
+
+    if (!pickup || !delivery) {
+      showToast({
+        type: 'error',
+        title: 'Location Required',
+        message: 'Select a pickup and delivery point from the corridor atlas.',
+      });
+      return;
+    }
+    if (isNaN(earliest.getTime()) || isNaN(latest.getTime())) {
+      showToast({
+        type: 'error',
+        title: 'Invalid Timing',
+        message: 'Enter a valid earliest pickup and latest delivery time.',
+      });
+      return;
+    }
+    if (latest <= earliest) {
+      showToast({
+        type: 'error',
+        title: 'Invalid Time Window',
+        message: 'Latest delivery must be after the earliest pickup time.',
+      });
+      return;
+    }
+    if (!(Number(formData.weight_kg) > 0)) {
+      showToast({
+        type: 'error',
+        title: 'Invalid Weight',
+        message: 'Shipment weight must be greater than zero kilograms.',
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const payload = {
+      const payload: ShipmentCreate = {
         requester_name: formData.requester_name.trim() || 'Ramesh Patil (Kisan)',
-        requester_type: formData.requester_type,
-        commodity: formData.commodity,
+        requester_type: formData.requester_type as RequesterType,
+        commodity: formData.commodity as Commodity,
         weight_kg: Number(formData.weight_kg),
-        pickup_location_id: formData.pickup_location_id,
-        delivery_location_id: formData.delivery_location_id,
-        earliest_pickup: new Date(formData.earliest_pickup).toISOString(),
-        latest_delivery: new Date(formData.latest_delivery).toISOString(),
-        handling_requirement: formData.handling_requirement,
+        pickup_name: pickup.name,
+        pickup_lat: pickup.latitude,
+        pickup_lon: pickup.longitude,
+        delivery_name: delivery.name,
+        delivery_lat: delivery.latitude,
+        delivery_lon: delivery.longitude,
+        earliest_pickup_at: earliest.toISOString(),
+        latest_delivery_at: latest.toISOString(),
+        handling_type: formData.handling_type as HandlingType,
         max_detour_km: formData.max_detour_km ? Number(formData.max_detour_km) : null,
-        max_freight_cost_paise: formData.max_freight_cost_paise ? Number(formData.max_freight_cost_paise) : null,
+        max_cost_inr: formData.max_cost_inr ? Number(formData.max_cost_inr).toFixed(2) : null,
+        status: 'AVAILABLE',
       };
 
       const result = await api.createShipment(payload);
-      setCreatedRef(result.reference);
+      setCreatedRef(result.reference_code);
       showToast({
         type: 'success',
         title: 'Shipment Registered',
-        message: `Reference ${result.reference} saved to operational pool.`,
+        message: `Reference ${result.reference_code} saved to operational pool.`,
       });
       onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       showToast({
         type: 'error',
         title: 'Registration Failed',
-        message: err.message || 'Unable to register shipment. Please check parameters.',
+        message:
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : 'Unable to register shipment. Please check parameters.',
       });
     } finally {
       setIsLoading(false);
@@ -202,9 +251,9 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                 />
                 <Select
                   label="Handling Requirement"
-                  value={formData.handling_requirement}
-                  onChange={(e) => setFormData({ ...formData, handling_requirement: e.target.value })}
-                  options={HANDLING_REQUIREMENTS}
+                  value={formData.handling_type}
+                  onChange={(e) => setFormData({ ...formData, handling_type: e.target.value })}
+                  options={HANDLING_TYPES}
                 />
               </div>
             </div>
@@ -273,8 +322,8 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                   label="Max Cost Willing to Pay (₹)"
                   type="number"
                   unit="₹"
-                  value={formData.max_freight_cost_paise / 100}
-                  onChange={(e) => setFormData({ ...formData, max_freight_cost_paise: Number(e.target.value) * 100 })}
+                  value={formData.max_cost_inr}
+                  onChange={(e) => setFormData({ ...formData, max_cost_inr: Number(e.target.value) })}
                   hint="Upper budget cap in Rupees"
                 />
               </div>
@@ -309,7 +358,13 @@ export const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Handling:</span>
-                  <span>{formData.handling_requirement}</span>
+                  <span>{formData.handling_type}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Budget Cap:</span>
+                  <span className="mono-metric">
+                    {formData.max_cost_inr ? `₹${Number(formData.max_cost_inr).toLocaleString('en-IN')}` : 'No cap'}
+                  </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Pickup Point:</span>

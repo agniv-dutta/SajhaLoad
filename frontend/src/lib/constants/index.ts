@@ -1,26 +1,28 @@
-import { Commodity, HandlingRequirement, RequesterType, VehicleType } from '../../types';
+import { Commodity, HandlingType, RequesterType, VehicleType } from '../../types';
 
 export const COMMODITIES: { label: string; value: Commodity; icon: string }[] = [
   { label: 'Onions (प्याज)', value: 'ONIONS', icon: '🧅' },
   { label: 'Tomatoes (टमाटर)', value: 'TOMATOES', icon: '🍅' },
   { label: 'Potatoes (आलू)', value: 'POTATOES', icon: '🥔' },
   { label: 'Grains (अनाज)', value: 'GRAINS', icon: '🌾' },
-  { label: 'Fertiliser (खाद)', value: 'FERTILISER', icon: '📦' },
+  { label: 'Spices (मसाले)', value: 'SPICES', icon: '🌶️' },
 ];
 
 export const REQUESTER_TYPES: { label: string; value: RequesterType }[] = [
   { label: 'Individual Farmer (किसान)', value: 'FARMER' },
+  { label: 'Small Business (छोटा व्यापार)', value: 'SMALL_BUSINESS' },
   { label: 'Farmer Producer Org (FPO)', value: 'FPO' },
-  { label: 'Local Trader (व्यापारी)', value: 'TRADER' },
-  { label: 'Village Aggregator (एग्रीगेटर)', value: 'AGGREGATOR' },
 ];
 
-export const HANDLING_REQUIREMENTS: { label: string; value: HandlingRequirement }[] = [
+export const HANDLING_TYPES: { label: string; value: HandlingType }[] = [
   { label: 'Standard Bag / Sack', value: 'STANDARD' },
-  { label: 'Ventilated Produce Crate', value: 'VENTILATED' },
-  { label: 'Moisture Protected Tarp', value: 'MOISTURE_PROTECTED' },
-  { label: 'Rigid Produce Crating', value: 'CRATED' },
+  { label: 'Fragile Handle with Care', value: 'FRAGILE' },
+  { label: 'Perishable (time critical)', value: 'PERISHABLE' },
+  { label: 'Temperature Controlled', value: 'TEMPERATURE_CONTROLLED' },
 ];
+
+/** @deprecated use HANDLING_TYPES (kept for compatibility) */
+export const HANDLING_REQUIREMENTS = HANDLING_TYPES;
 
 export const VEHICLE_TYPES: { label: string; value: VehicleType; defaultPayload: number }[] = [
   { label: 'Tata Ace / Mini Truck', value: 'MINI_TRUCK', defaultPayload: 1000 },
@@ -29,6 +31,11 @@ export const VEHICLE_TYPES: { label: string; value: VehicleType; defaultPayload:
   { label: 'Tractor Trolley', value: 'TRACTOR_TROLLEY', defaultPayload: 3000 },
 ];
 
+/**
+ * UI-only demonstration atlas used by forms to offer known pickup/delivery
+ * points with verified coordinates. Coordinates are sent to the backend
+ * explicitly - they are never inferred from free text.
+ */
 export const DEFAULT_DEMO_LOCATIONS = [
   { id: 'loc-nasik-mandi', code: 'NSK-MND', name: 'Nashik APMC Mandi', type: 'MANDI', latitude: 19.9975, longitude: 73.7898, region: 'Nashik Belt' },
   { id: 'loc-pimpalgaon-mandi', code: 'PMP-MND', name: 'Pimpalgaon Baswant APMC', type: 'MANDI', latitude: 20.1742, longitude: 73.9856, region: 'Nashik Belt' },

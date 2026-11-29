@@ -5,7 +5,7 @@ import { Badge } from '../../components/ui/Badge';
 import { RouteMap } from '../../components/maps/RouteMap';
 import { CommodityTag, RouteStopMarker } from '../../components/ui/CommodityTag';
 import { Trip } from '../../types';
-import { formatPaise, formatWeight, formatDistance, formatPercent, formatDateTime } from '../../lib/formatters';
+import { formatPaise, formatWeight, formatDistance, formatPercent, formatDateTime, formatDuration } from '../../lib/formatters';
 import { api } from '../../lib/api/client';
 import { useToast } from '../../components/feedback/ToastContext';
 import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
@@ -36,7 +36,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
       showToast({
         type: 'success',
         title: 'Trip Confirmed',
-        message: `${trip.reference} has been approved and moved to CONFIRMED state.`,
+        message: `${trip.trip_code} has been approved and moved to CONFIRMED state.`,
       });
       onActionComplete();
       onClose();
@@ -58,7 +58,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
       showToast({
         type: 'info',
         title: 'Trip Cancelled',
-        message: `${trip.reference} marked CANCELLED. Associated shipments released.`,
+        message: `${trip.trip_code} marked CANCELLED. Associated shipments released.`,
       });
       setConfirmCancelOpen(false);
       onActionComplete();
@@ -81,7 +81,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
       showToast({
         type: 'warning',
         title: 'Breakdown Simulated',
-        message: `Vehicle marked unavailable. Created ${res.replacement_trips?.length || 0} replacement trip(s).`,
+        message: `Vehicle marked unavailable. Created ${res.alternative_proposals?.length || 0} replacement trip(s).`,
       });
       setConfirmSimulateOpen(false);
       onActionComplete();
@@ -104,7 +104,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
     <Modal
       isOpen={Boolean(trip)}
       onClose={onClose}
-      title={`Trip Dispatch: ${trip.reference}`}
+      title={`Trip Dispatch: ${trip.trip_code}`}
       subtitle={`Vehicle: ${trip.vehicle_code || trip.vehicle_id} • Status: ${trip.status}`}
       maxWidth="720px"
       footer={
@@ -173,21 +173,21 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
             </strong>
           </div>
           <div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>EMPTY APPROACH</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>EST. DURATION</div>
             <strong className="mono-metric" style={{ fontSize: '0.95rem' }}>
-              {formatDistance(trip.empty_distance_km)}
+              {formatDuration(trip.estimated_duration_minutes)}
             </strong>
           </div>
           <div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>TOTAL CARGO</div>
             <strong className="mono-metric" style={{ fontSize: '0.95rem' }}>
-              {formatWeight(trip.total_weight_kg)}
+              {formatWeight(trip.total_load_kg)}
             </strong>
           </div>
           <div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>TOTAL TRIP COST</div>
             <strong className="mono-metric" style={{ fontSize: '0.95rem', color: 'var(--color-leaf)' }}>
-              {formatPaise(trip.total_cost_paise)}
+              {formatPaise(trip.estimated_total_cost_paise)}
             </strong>
           </div>
         </div>
@@ -210,22 +210,36 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                   <th style={{ padding: '8px 10px' }}>TYPE</th>
                   <th style={{ padding: '8px 10px' }}>LOCATION</th>
                   <th style={{ padding: '8px 10px' }}>SHIPMENT</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>CARGO AFTER STOP</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>ETA</th>
                 </tr>
               </thead>
               <tbody>
                 {trip.stops?.map((st) => (
-                  <tr key={st.sequence} style={{ borderBottom: '1px solid var(--border-line)' }}>
+                  <tr key={st.seq} style={{ borderBottom: '1px solid var(--border-line)' }}>
                     <td style={{ padding: '8px 10px' }}>
-                      <RouteStopMarker sequence={st.sequence} type={st.stop_type} />
+                      <RouteStopMarker
+                        sequence={st.seq}
+                        type={
+                          st.kind === 'DELIVERY'
+                            ? 'DELIVERY'
+                            : st.kind === 'START' || st.kind === 'END'
+                            ? 'ORIGIN'
+                            : 'PICKUP'
+                        }
+                      />
                     </td>
-                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>{st.stop_type}</td>
-                    <td style={{ padding: '8px 10px' }}>{st.location_name || st.location_id}</td>
+                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>{st.kind}</td>
+                    <td style={{ padding: '8px 10px' }}>
+                      <div>{st.location}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        {st.lat?.toFixed(4)}, {st.lon?.toFixed(4)}
+                      </div>
+                    </td>
                     <td style={{ padding: '8px 10px', fontFamily: 'var(--font-mono)' }}>
                       {st.shipment_reference || st.shipment_id || '-'}
                     </td>
                     <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                      {formatWeight(st.load_after_stop_kg)}
+                      {st.eta ? formatDateTime(st.eta) : '-'}
                     </td>
                   </tr>
                 ))}
@@ -262,10 +276,10 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
                         {alloc.shipment_reference || alloc.shipment_id}
                       </td>
                       <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                        {formatWeight(alloc.weight_kg)}
+                        {formatWeight(alloc.shipment_weight_kg)}
                       </td>
                       <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                        {(alloc.weight_ratio * 100).toFixed(1)}%
+                        {(alloc.allocation_share * 100).toFixed(1)}%
                       </td>
                       <td
                         style={{
@@ -305,7 +319,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
         }
       >
         <p style={{ margin: 0, fontSize: '0.85rem' }}>
-          Are you sure you want to cancel trip <strong>{trip.reference}</strong>?
+          Are you sure you want to cancel trip <strong>{trip.trip_code}</strong>?
           All associated produce shipments will return to AVAILABLE state for future consolidation.
         </p>
       </Modal>

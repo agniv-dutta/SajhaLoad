@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api/client';
 import { Vehicle } from '../../types';
 import { Card } from '../../components/ui/Card';
@@ -7,14 +8,18 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { VehicleDetailDrawer } from './VehicleDetailDrawer';
+import { CreateVehicleModal } from './CreateVehicleModal';
 import { formatWeight, formatPaise } from '../../lib/formatters';
 import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
-import { Truck, RotateCcw, Search, ShieldCheck } from 'lucide-react';
+import { Truck, RotateCcw, Search } from 'lucide-react';
 
 export const VehiclesPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+
+  const isCreateOpen = searchParams.get('action') === 'new';
 
   const { data: vehicles = [], isLoading, refetch } = useQuery({
     queryKey: ['vehicles', typeFilter],
@@ -28,15 +33,17 @@ export const VehiclesPage: React.FC = () => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     return (
-      v.code.toLowerCase().includes(term) ||
+      v.vehicle_code.toLowerCase().includes(term) ||
       v.operator_name.toLowerCase().includes(term) ||
       v.vehicle_type.toLowerCase().includes(term)
     );
   });
 
-  const getLocationName = (locId: string) => {
-    const loc = DEFAULT_DEMO_LOCATIONS.find((l) => l.id === locId);
-    return loc ? loc.name : locId;
+  const getLocationName = (lat: number, lon: number) => {
+    const loc = DEFAULT_DEMO_LOCATIONS.find(
+      (l) => Math.abs(l.latitude - lat) < 0.05 && Math.abs(l.longitude - lon) < 0.05
+    );
+    return loc ? loc.name : `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
   };
 
   return (
@@ -53,13 +60,22 @@ export const VehiclesPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          onClick={() => refetch()}
-          leftIcon={<RotateCcw size={14} />}
-        >
-          Refresh Fleet
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Button
+            variant="secondary"
+            onClick={() => refetch()}
+            leftIcon={<RotateCcw size={14} />}
+          >
+            Refresh Fleet
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => setSearchParams({ action: 'new' })}
+            leftIcon={<Truck size={14} />}
+          >
+            List a Vehicle
+          </Button>
+        </div>
       </div>
 
       {/* Filter Bar */}
@@ -116,7 +132,12 @@ export const VehiclesPage: React.FC = () => {
         <EmptyState
           icon={<Truck size={36} />}
           title="No vehicles found in this sector"
-          description="Try resetting search filters or re-seed the demo fleet in the Demo & Data section."
+          description="Try resetting search filters or list a new vehicle via the fleet desk."
+          action={
+            <Button variant="primary" onClick={() => setSearchParams({ action: 'new' })}>
+              List a Vehicle
+            </Button>
+          }
         />
       ) : (
         <div
@@ -148,12 +169,12 @@ export const VehiclesPage: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
                   <span className="mono-metric" style={{ fontSize: '1.15rem', fontWeight: 800 }}>
-                    {v.code}
+                    {v.vehicle_code}
                   </span>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{v.vehicle_type}</div>
                 </div>
-                <Badge variant={v.is_available ? 'success' : 'danger'}>
-                  {v.is_available ? 'AVAILABLE' : 'UNAVAILABLE'}
+                <Badge variant={v.status === 'AVAILABLE' ? 'success' : v.status === 'UNAVAILABLE' ? 'danger' : 'warning'}>
+                  {v.status}
                 </Badge>
               </div>
 
@@ -168,11 +189,11 @@ export const VehiclesPage: React.FC = () => {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Payload Limit:</span>
-                  <strong className="mono-metric">{formatWeight(v.payload_capacity_kg)}</strong>
+                  <strong className="mono-metric">{formatWeight(v.capacity_kg)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginTop: '4px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Assigned Status:</span>
-                  <span>{v.assigned_trip_id ? 'Assigned to Trip' : 'Free / Available'}</span>
+                  <span>{v.active_trip_id ? 'Assigned to Trip' : 'Free / Available'}</span>
                 </div>
               </div>
 
@@ -180,7 +201,7 @@ export const VehiclesPage: React.FC = () => {
               <div style={{ fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: '3px' }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Base: </span>
-                  <strong>{getLocationName(v.current_location_id)}</strong>
+                  <strong>{getLocationName(v.current_lat, v.current_lon)}</strong>
                 </div>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Driver: </span>
@@ -189,7 +210,7 @@ export const VehiclesPage: React.FC = () => {
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Rates: </span>
                   <span className="mono-metric">
-                    {formatPaise(v.fixed_cost_paise)} base + {formatPaise(v.per_km_cost_paise)}/km
+                    {formatPaise(v.fixed_trip_cost_paise)} base + {formatPaise(v.cost_per_km_paise)}/km
                   </span>
                 </div>
               </div>
@@ -219,6 +240,16 @@ export const VehiclesPage: React.FC = () => {
         onUpdated={() => {
           refetch();
           setSelectedVehicle(null);
+        }}
+      />
+
+      {/* Create Modal */}
+      <CreateVehicleModal
+        isOpen={isCreateOpen}
+        onClose={() => setSearchParams({})}
+        onSuccess={() => {
+          refetch();
+          setSearchParams({});
         }}
       />
     </div>

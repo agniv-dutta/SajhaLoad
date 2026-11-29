@@ -5,14 +5,28 @@ import { api } from '../../lib/api/client';
 import { Shipment, ShipmentStatus } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
+import { Badge, BadgeVariant } from '../../components/ui/Badge';
 import { CommodityTag } from '../../components/ui/CommodityTag';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { CreateShipmentModal } from './CreateShipmentModal';
 import { ShipmentDetailDrawer } from './ShipmentDetailDrawer';
-import { formatWeight, formatDateTime, formatPaise } from '../../lib/formatters';
-import { DEFAULT_DEMO_LOCATIONS } from '../../lib/constants';
-import { Package, Plus, Search, Filter, RotateCcw } from 'lucide-react';
+import { formatWeight, formatDateTime } from '../../lib/formatters';
+import { Package, Plus, Search, RotateCcw } from 'lucide-react';
+
+const getStatusBadgeVariant = (status: ShipmentStatus): BadgeVariant => {
+  switch (status) {
+    case 'AVAILABLE':
+      return 'warning';
+    case 'CANCELLED':
+    case 'UNASSIGNED':
+      return 'danger';
+    case 'PROPOSED':
+    case 'IN_TRANSIT':
+      return 'info';
+    default:
+      return 'success';
+  }
+};
 
 export const ShipmentsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -36,16 +50,12 @@ export const ShipmentsPage: React.FC = () => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     return (
-      s.reference.toLowerCase().includes(term) ||
+      s.reference_code.toLowerCase().includes(term) ||
       s.requester_name.toLowerCase().includes(term) ||
-      s.commodity.toLowerCase().includes(term)
+      s.commodity.toLowerCase().includes(term) ||
+      s.pickup_name.toLowerCase().includes(term)
     );
   });
-
-  const getLocationName = (locId: string) => {
-    const loc = DEFAULT_DEMO_LOCATIONS.find((l) => l.id === locId);
-    return loc ? loc.name : locId;
-  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -119,10 +129,14 @@ export const ShipmentsPage: React.FC = () => {
               }}
             >
               <option value="ALL">All Statuses</option>
+              <option value="DRAFT">Draft</option>
               <option value="AVAILABLE">Available</option>
+              <option value="PROPOSED">Proposed</option>
               <option value="ASSIGNED">Assigned</option>
               <option value="IN_TRANSIT">In Transit</option>
               <option value="DELIVERED">Delivered</option>
+              <option value="UNASSIGNED">Unassigned</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
           </div>
 
@@ -146,7 +160,7 @@ export const ShipmentsPage: React.FC = () => {
               <option value="TOMATOES">Tomatoes</option>
               <option value="POTATOES">Potatoes</option>
               <option value="GRAINS">Grains</option>
-              <option value="FERTILISER">Fertiliser</option>
+              <option value="SPICES">Spices</option>
             </select>
           </div>
         </div>
@@ -202,7 +216,7 @@ export const ShipmentsPage: React.FC = () => {
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
-                      {s.reference}
+                      {s.reference_code}
                       {s.is_synthetic && (
                         <span style={{ fontSize: '0.65rem', color: 'var(--color-ink-muted)', display: 'block' }}>
                           SYNTHETIC
@@ -216,15 +230,15 @@ export const ShipmentsPage: React.FC = () => {
                       {formatWeight(s.weight_kg)}
                     </td>
                     <td style={{ padding: '10px 14px' }}>
-                      <div>{getLocationName(s.pickup_location_id)}</div>
+                      <div>{s.pickup_name}</div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        {formatDateTime(s.earliest_pickup)}
+                        {formatDateTime(s.earliest_pickup_at)}
                       </div>
                     </td>
                     <td style={{ padding: '10px 14px' }}>
-                      <div>{getLocationName(s.delivery_location_id)}</div>
+                      <div>{s.delivery_name}</div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        {formatDateTime(s.latest_delivery)}
+                        {formatDateTime(s.latest_delivery_at)}
                       </div>
                     </td>
                     <td style={{ padding: '10px 14px' }}>
@@ -232,7 +246,7 @@ export const ShipmentsPage: React.FC = () => {
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{s.requester_type}</div>
                     </td>
                     <td style={{ padding: '10px 14px' }}>
-                      <Badge variant={s.status === 'AVAILABLE' ? 'warning' : 'success'}>
+                      <Badge variant={getStatusBadgeVariant(s.status)}>
                         {s.status}
                       </Badge>
                     </td>

@@ -105,7 +105,7 @@ export const AppShell: React.FC = () => {
         {/* Navigation Links */}
         <nav style={{ padding: '12px 10px', flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {navItems.map((item) => {
-            const isActive = location.pathname === item.to || (item.to === '/overview' && location.pathname === '/');
+            const isActive = location.pathname === item.to;
             return (
               <NavLink
                 key={item.to}
@@ -143,6 +143,21 @@ export const AppShell: React.FC = () => {
           }}
         >
           <NavLink
+            to="/"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: '#FFFFFF',
+              textDecoration: 'none',
+              marginBottom: '6px',
+              fontWeight: 600,
+            }}
+          >
+            <Compass size={14} color="var(--color-turmeric)" />
+            <span>Public Landing Page</span>
+          </NavLink>
+          <NavLink
             to="/welcome"
             style={{
               display: 'flex',
@@ -157,7 +172,7 @@ export const AppShell: React.FC = () => {
             <Compass size={14} color="var(--color-turmeric)" />
             <span>Product Welcome Screen</span>
           </NavLink>
-          <div style={{ opacity: 0.7, fontSize: '0.7rem' }}>Tech4Bharat PS 5.3 Prototype</div>
+          <div style={{ opacity: 0.7, fontSize: '0.7rem' }}>SajhaLoad Prototype</div>
         </div>
       </aside>
 

@@ -41,7 +41,7 @@ export const ContextBar: React.FC<ContextBarProps> = ({ currentRole, onRoleChang
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <Server size={14} color={isError ? 'var(--color-guava)' : 'var(--color-leaf)'} />
           <span style={{ color: isError ? 'var(--color-guava)' : 'var(--text-muted)' }}>
-            {isError ? 'Backend Offline (Mock fallback)' : health ? `Backend: ${health.app_name} v${health.version}` : 'Connecting...'}
+            {isError ? 'Backend Offline (Mock fallback)' : health ? `Backend: ${health.status} • DB: ${health.database}` : 'Connecting...'}
           </span>
         </div>
       </div>
@@ -78,7 +78,7 @@ export const ContextBar: React.FC<ContextBarProps> = ({ currentRole, onRoleChang
           >
             <option value="farmer">Farmer / Shipper (किसान)</option>
             <option value="transporter">Transporter (ट्रांसपोर्टर)</option>
-            <option value="coordinator">Coordinator / Hackathon Jury Desk</option>
+            <option value="coordinator">Coordinator / Jury Desk</option>
           </select>
         </div>
       </div>

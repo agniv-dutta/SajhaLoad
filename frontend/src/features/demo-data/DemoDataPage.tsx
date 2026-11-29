@@ -32,9 +32,10 @@ export const DemoDataPage: React.FC = () => {
   });
 
   const handleSeed = async (reset = false) => {
+    if (isSeeding) return;
     setIsSeeding(true);
     try {
-      await api.seedDemoData({
+      const res = await api.seedDemoData({
         seed: Number(seedConfig.seed),
         shipment_count: Number(seedConfig.shipment_count),
         vehicle_count: Number(seedConfig.vehicle_count),
@@ -45,7 +46,7 @@ export const DemoDataPage: React.FC = () => {
       showToast({
         type: 'success',
         title: reset ? 'Database Reset & Re-Seeded' : 'Demo Dataset Seeded',
-        message: `Generated ${seedConfig.shipment_count} shipments and ${seedConfig.vehicle_count} vehicles (Seed: ${seedConfig.seed}).`,
+        message: `Generated ${res.counts?.shipments ?? seedConfig.shipment_count} shipments and ${res.counts?.vehicles ?? seedConfig.vehicle_count} vehicles (Seed: ${res.seed}).`,
       });
 
       setResetModalOpen(false);
@@ -84,7 +85,7 @@ export const DemoDataPage: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', fontSize: '0.85rem' }}>
           <div>
             <span style={{ color: 'var(--text-muted)' }}>Backend Service:</span>
-            <div style={{ fontWeight: 700 }}>{health?.app_name || 'SajhaLoad Backend'}</div>
+            <div style={{ fontWeight: 700 }}>{health?.status === 'ok' ? 'SajhaLoad Backend' : 'SajhaLoad Backend'}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--color-leaf)' }}>Status: {health?.status || 'Active'}</div>
           </div>
 
@@ -96,14 +97,16 @@ export const DemoDataPage: React.FC = () => {
 
           <div>
             <span style={{ color: 'var(--text-muted)' }}>Distance Matrix Source:</span>
-            <div style={{ fontWeight: 700 }}>{summary?.distance_source || 'Synthetic Orthogonal Matrix'}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Road Factor: 1.25x</div>
+            <div style={{ fontWeight: 700 }}>Synthetic road-factor matrix</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Road factor: 1.25x • Offline demo</div>
           </div>
 
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>LLM Provider:</span>
-            <div style={{ fontWeight: 700 }}>{summary?.llm_provider || 'Mock / Deterministic Rules'}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Fallback: Safe offline mode</div>
+            <span style={{ color: 'var(--text-muted)' }}>Synthetic Data:</span>
+            <div style={{ fontWeight: 700 }}>{summary?.is_synthetic ? 'Yes (simulated)' : '—'}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {summary?.synthetic_data_notice ? summary.synthetic_data_notice.slice(0, 60) + '…' : 'No records yet'}
+            </div>
           </div>
         </div>
       </Card>
@@ -114,27 +117,27 @@ export const DemoDataPage: React.FC = () => {
           <div style={{ backgroundColor: '#FAF5EA', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-line)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>TOTAL LOADS</div>
             <div className="mono-metric" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
-              {summary?.shipment_count || 0}
+              {summary?.shipments ?? 0}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              {summary?.available_shipment_count || 0} available
+              {summary?.available_shipments ?? 0} available
             </div>
           </div>
 
           <div style={{ backgroundColor: '#FAF5EA', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-line)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>TOTAL FLEET</div>
             <div className="mono-metric" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
-              {summary?.vehicle_count || 0}
+              {summary?.vehicles ?? 0}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              {summary?.available_vehicle_count || 0} available
+              {summary?.available_vehicles ?? 0} available
             </div>
           </div>
 
           <div style={{ backgroundColor: '#FAF5EA', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-line)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>CREATED TRIPS</div>
             <div className="mono-metric" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
-              {summary?.trip_count || 0}
+              {summary?.trips ?? 0}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Aggregated journeys</div>
           </div>
@@ -142,15 +145,17 @@ export const DemoDataPage: React.FC = () => {
           <div style={{ backgroundColor: '#FAF5EA', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-line)' }}>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>LAST SOLVER SEED</div>
             <div className="mono-metric" style={{ fontSize: '1.4rem', fontWeight: 800 }}>
-              {summary?.last_run_seed || 42}
+              {summary?.seed ?? 42}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Reproducible</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {summary?.region_label || 'Reproducible'}
+            </div>
           </div>
         </div>
       </Card>
 
       {/* Dataset Seeding Form */}
-      <Card title="Seed Reproducible Hackathon Scenario">
+      <Card title="Seed Reproducible Demo Scenario">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
             <Input
