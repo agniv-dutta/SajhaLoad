@@ -4,6 +4,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { LandingPage } from '../features/landing/LandingPage';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { OverviewPage } from '../features/overview/OverviewPage';
+import { FleetDashboardPage } from '../features/fleet/FleetDashboardPage';
 import { ShipmentsPage } from '../features/shipments/ShipmentsPage';
 import { VehiclesPage } from '../features/vehicles/VehiclesPage';
 import { OptimisePage } from '../features/optimisation/OptimisePage';
@@ -31,6 +32,10 @@ export const router = createBrowserRouter([
       {
         path: 'overview',
         element: <OverviewPage />,
+      },
+      {
+        path: 'fleet',
+        element: <FleetDashboardPage />,
       },
       {
         path: 'welcome',

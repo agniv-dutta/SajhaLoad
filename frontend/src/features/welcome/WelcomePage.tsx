@@ -80,7 +80,7 @@ export const WelcomePage: React.FC = () => {
             <Button
               variant="secondary"
               size="lg"
-              onClick={() => navigate('/vehicles')}
+              onClick={() => navigate('/fleet')}
               leftIcon={<Truck size={18} />}
             >
               Explore as a Transporter

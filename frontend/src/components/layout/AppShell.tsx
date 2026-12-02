@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   Compass,
+  Gauge,
 } from 'lucide-react';
 import { ContextBar } from './ContextBar';
 import { DemoRole } from '../../types';
@@ -24,6 +25,7 @@ export const AppShell: React.FC = () => {
 
   const navItems = [
     { to: '/overview', label: 'Field Overview', icon: <LayoutDashboard size={18} /> },
+    { to: '/fleet', label: 'Fleet Dashboard', icon: <Gauge size={18} /> },
     { to: '/shipments', label: 'Shipments', icon: <Package size={18} /> },
     { to: '/vehicles', label: 'Vehicles', icon: <Truck size={18} /> },
     { to: '/optimise', label: 'Optimise Loads', icon: <Sparkles size={18} /> },
